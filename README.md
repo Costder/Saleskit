@@ -1,162 +1,237 @@
-# JobPilot
+# SalesKit / JobPilot
 
-JobPilot is an open-source, human-in-the-loop CRM for managing a job search
-pipeline. It researches and scores opportunities, prepares outreach and call
-briefs, tracks replies, and supports relationship follow-up without sending
-messages or making commitments automatically.
+SalesKit is an open-source, human-in-the-loop CRM for running a focused job
+search. The application is called JobPilot in the codebase. It helps you find,
+research, qualify, and follow up on opportunities while keeping every
+message, commitment, and final decision under human control.
 
-This repository contains only example data and generic candidate templates.
-Never commit resumes, contact exports, production databases, `.env` files, or
-other personal data. See [Privacy and safe publishing](docs/PRIVACY.md) before
-publishing a fork.
+![SalesKit light dashboard preview](design/mockup-light.png)
 
-## Setup
+<details>
+<summary>View the dark dashboard preview</summary>
 
-JobPilot uses PostgreSQL, Drizzle, Clerk, and GitHub Actions scheduled jobs. It can use a
-local WSL PostgreSQL database or a cloud PostgreSQL URL such as Neon.
+![SalesKit dark dashboard preview](design/mockup-dark.png)
 
-### Environment
+</details>
 
-Copy `.env.example` to `.env.local` and fill in the values:
+> The images above are interface previews showing the intended dashboard,
+> pipeline, activity, and agent experience. Exact labels and data vary by
+> configuration.
 
-- `DATABASE_URL`
-- `RESUME_FILE_PATH` (optional; local PDF path outside the repository)
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
-- `CLERK_SECRET_KEY`
-- `ALLOWED_USER_EMAIL`
-- `CRON_SECRET`
-- `OPENROUTER_API_KEY`
-- `OPENAI_API_KEY`
-- `LLM_PROVIDER`
-- `CODEX_LOCAL_ENABLED`
-- `CODEX_LOCAL_EXECUTABLE`
-- `LLM_MONTHLY_BUDGET_USD`
-- `NEXT_PUBLIC_LOGO_DEV_TOKEN`
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_CLIENT_SECRET`
-- `GMAIL_REFRESH_TOKEN_ENCRYPTION_KEY`
-- `GMAIL_REFRESH_TOKEN_ENCRYPTED`
+## What to expect
 
-For GitHub Actions, add these repository secrets:
+- A command center for deciding what deserves attention next.
+- A visual pipeline for researching, qualifying, contacting, interviewing, and
+  closing opportunities.
+- Sourced company and role research with deterministic quality checks.
+- Candidate-fit scoring, call briefs, outreach drafts, and reply preparation.
+- Gmail-assisted inbound tracking and optional resume-link activity.
+- Human approval boundaries: SalesKit does not send messages, schedule calls,
+  accept offers, or make commitments automatically.
+- Relationship plans for day 0 through day 90 and recurring check-ins after a
+  successful close.
+- Usage, budget, queue, and quality telemetry for the agent workflows.
 
-- `CRON_SECRET`
-- `APP_URL`
+## Quick start
 
-`APP_URL` should point at the deployed app root, such as the production Vercel URL.
+### Prerequisites
 
-No resume is bundled with JobPilot. To enable `/resume`, set
-`RESUME_FILE_PATH` to a PDF stored outside the repository. The route serves the
-configured file with `private, no-store` caching.
+- Node.js 20.9 or newer
+- npm
+- PostgreSQL, either locally or through a hosted provider such as Neon
+- One supported LLM option:
+  - an OpenAI API key
+  - an OpenRouter API key
+  - a local Codex CLI login
+- Optional: Clerk for hosted authentication and Google OAuth for Gmail
 
-### LLM providers
-
-JobPilot supports three provider modes. Select a provider in Settings; `LLM_PROVIDER`
-can override that saved choice for a specific environment.
-
-- `openrouter`: the existing OpenRouter Chat Completions path. Set
-  `OPENROUTER_API_KEY`.
-- `openai`: the deployed OpenAI Responses API path. Set `OPENAI_API_KEY`.
-  The default OpenAI tier models are `gpt-5.4-mini` (worker), `gpt-5.4`
-  (manager), and `gpt-5.5` (Director).
-- `codex_local`: a local-only path that invokes the installed Codex CLI using
-  its `codex --login` OAuth session. Set `CODEX_LOCAL_ENABLED=true` and run
-  JobPilot on the same machine as Codex. This mode uses a read-only,
-  ephemeral CLI execution and lets the OAuth-authenticated Codex client select
-  its supported default model unless you override it in Settings. It is intentionally unsuitable for Vercel or
-  GitHub Actions. Local Codex subscription runs record the model plus
-  CLI-reported input and output tokens when available. They are marked as
-  OAuth cost because the CLI does not provide a per-call dollar price.
-
-### Local database
-
-On Windows, you can use an Ubuntu WSL instance instead of Docker. The setup script
-installs PostgreSQL in WSL, binds it only to localhost, creates the local `jobpilot` role and
-database, writes a generated local `DATABASE_URL` to `.env.local`, and applies a low-memory
-profile: 64 MB shared buffers, 4 MB work memory, 10 server connections, and a three-connection
-JobPilot pool.
+### 1. Clone and install
 
 ```bash
+git clone https://github.com/Costder/Saleskit.git
+cd Saleskit
+npm ci
+```
+
+### 2. Create your local configuration
+
+macOS or Linux:
+
+```bash
+cp .env.example .env.local
+```
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+At minimum, configure `DATABASE_URL` and one LLM provider. Never commit
+`.env.local`.
+
+For OpenAI:
+
+```dotenv
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
+LLM_PROVIDER=openai
+OPENAI_API_KEY=
+```
+
+For OpenRouter:
+
+```dotenv
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=
+```
+
+For a local Codex CLI session:
+
+```dotenv
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
+LLM_PROVIDER=codex_local
+CODEX_LOCAL_ENABLED=true
+```
+
+Local Codex mode requires the authenticated Codex CLI on the same machine. It
+is not intended for Vercel or GitHub Actions.
+
+### 3. Prepare PostgreSQL
+
+If you already have PostgreSQL or a hosted database, set `DATABASE_URL` and
+run:
+
+```bash
+npm run db:migrate
+```
+
+On Windows, the included setup command can create a low-memory PostgreSQL
+database inside an Ubuntu WSL instance:
+
+```powershell
 npm run db:local:setup
 npm run db:migrate
 ```
 
-Start the database before local development, and stop it when JobPilot is not in use:
+Useful Windows database commands:
 
-```bash
-npm run dev:local
+```powershell
+npm run db:local:start
+npm run db:local:status
 npm run db:local:stop
 ```
 
-`npm run dev:local` and `npm run start:local` bind JobPilot to `127.0.0.1` and enable
-the local single-user mode when no Clerk credentials are configured. This keeps the dashboard
-off the local network; use the cloud/Clerk configuration for remote access. Use
-`npm run db:local:status` to check whether the WSL database is ready. The default local URL is
-`http://127.0.0.1:3001`; set `JOBPILOT_LOCAL_PORT` to use another free local port.
+### 4. Start the application
 
-### Database migrations
-
-Generate Drizzle migrations from the schema:
+Standard development server:
 
 ```bash
-npm run db:generate
+npm run dev
 ```
 
-Run migrations against the `DATABASE_URL` in `.env.local` (local WSL PostgreSQL or cloud):
+Windows local mode, bound to `127.0.0.1` with local single-user behavior when
+Clerk is not configured:
+
+```powershell
+npm run dev:local
+```
+
+Open:
+
+- `http://localhost:3000` for the standard development server
+- `http://127.0.0.1:3001` for Windows local mode
+- `/tour` for a no-side-effect product walkthrough
+- `/command-center` for the daily operating workflow
+
+Set `JOBPILOT_LOCAL_PORT` if port `3001` is unavailable.
+
+### 5. Add demo data
+
+With the database running and migrations applied:
 
 ```bash
-npm run db:migrate
+npm run demo:seed
 ```
 
-### Scheduled jobs
+Then open `/tour` or `/command-center` to explore the workflow.
 
-Each scheduled job is an authenticated `POST` to a Next.js route.
+## First workflow to try
 
-Local invocation pattern:
+1. Open **Target and fit** and describe the roles, companies, and problems you
+   want to target.
+2. Add or import an opportunity.
+3. Use **Find roles** and **Research next company** to create a sourced research
+   packet.
+4. Run **Qualify next 2** to generate fit scores and review the evidence.
+5. Use **Prepare outreach** to create a draft. Review and send it yourself.
+6. For an inbound message, use **Offers and replies** to prepare a reply, call
+   questions, and a close plan.
+7. When an opportunity closes successfully, create the day-0 through day-90
+   relationship plan.
+
+See [the JobPilot playbook](docs/JOBPILOT_PLAYBOOK.md) for the complete demo and
+human-decision boundary.
+
+## Configuration reference
+
+| Area | Variables | Notes |
+| --- | --- | --- |
+| Database | `DATABASE_URL` | Required |
+| LLM | `LLM_PROVIDER`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` | Configure the provider you use |
+| Local Codex | `CODEX_LOCAL_ENABLED`, `CODEX_LOCAL_EXECUTABLE` | Local development only |
+| Hosted auth | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `ALLOWED_USER_EMAIL` | Optional locally; recommended for hosted access |
+| Gmail | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN_ENCRYPTION_KEY`, `GMAIL_REFRESH_TOKEN_ENCRYPTED` | Optional |
+| Scheduled jobs | `CRON_SECRET`, `APP_URL` | Required for the GitHub Actions schedule |
+| Resume | `RESUME_FILE_PATH` | Optional local PDF stored outside the repository |
+| Controls | `LLM_MONTHLY_BUDGET_USD`, `LLM_MAX_PROMPT_CHARS` | Usage and prompt limits |
+| Branding | `NEXT_PUBLIC_LOGO_DEV_TOKEN` | Optional |
+
+No resume is bundled with SalesKit. When `RESUME_FILE_PATH` is configured,
+`/resume` serves that PDF with `Cache-Control: private, no-store`.
+
+## Scheduled jobs
+
+The workflow in `.github/workflows/jobpilot-cron.yml` calls authenticated job
+routes for ingestion, research, qualification, Gmail scanning, cadence,
+brief-building, aftercare, digest generation, and evaluations.
+
+Add these GitHub repository secrets before enabling the schedule:
+
+- `APP_URL`: the deployed application root
+- `CRON_SECRET`: a strong secret shared with the deployment
+
+## Deployment
+
+SalesKit is a Next.js application. A typical hosted setup uses:
+
+- Vercel or another Node.js-compatible host
+- a managed PostgreSQL database
+- Clerk for authentication
+- Google OAuth if Gmail integration is enabled
+
+Before deploying:
 
 ```bash
-curl -X POST \
-  -H "Authorization: Bearer $CRON_SECRET" \
-  "http://localhost:3000/api/jobs/ingest-hn"
+npm run lint
+npm run typecheck
+npm test
+npm run build
 ```
 
-The GitHub Actions schedule lives in `.github/workflows/jobpilot-cron.yml` and calls:
+Inject secrets through the hosting platform. Do not upload `.env.local`, a
+resume, contact exports, database dumps, or application logs.
 
-- `/api/jobs/ingest-hn`
-- `/api/jobs/research-leads`
-- `/api/jobs/triage-inbound`
-- `/api/jobs/scan-gmail`
-- `/api/jobs/score-leads`
-- `/api/jobs/cadence-tick`
-- `/api/jobs/build-briefs`
-- `/api/jobs/aftercare`
-- `/api/jobs/daily-digest`
-- `/api/jobs/golden-eval`
-- `/api/jobs/weekly-review`
+## Privacy and security
 
-### Operating the pipeline
+This repository contains only example data and generic candidate templates.
+Read [Privacy and safe publishing](docs/PRIVACY.md) before publishing a fork.
+Security issues involving credentials or personal records should be reported
+privately as described in [SECURITY.md](SECURITY.md).
 
-Use `/command-center` as the daily control surface. The intended order is
-**Find roles**, **Research next company**, **Qualify next 2**, and then
-**Prepare outreach**. Research creates a sourced company snapshot, opportunity
-assessment, company and interviewer insights, call questions, close strategy,
-first move, and risks before a lead can be scored. Every research packet must
-pass a deterministic evidence-quality score and a separate manager QA review;
-one focused rewrite is permitted before escalation.
-For a message that comes to you first, use **Offers and replies** instead: paste
-the message, save it, prepare one plan, and review the source-cited suggested
-reply, call questions, close plan, and inbound QA score on the lead. The app
-does not send, schedule, call, or accept anything automatically.
-Use **Target and fit** to save an ideal customer profile and the problems you solve,
-then evaluate an existing or manually added person/company. The resulting 0-100
-fit score, problem hypotheses, offer positioning, proof, questions, and risks are
-advisory only and must pass evidence and manager QA before they are shown.
-After a lead is marked `closed_won`, use **Create relationship plan** to create
-the Manager-checked day-0, day-7, day-30, day-60, and day-90 relationship tasks.
-Open `/aftercare` or the lead record to complete each task with factual proof,
-move a date with a reason, or flag a blocker. Completing the day-90 review
-locally schedules the next quarterly check-in. The recurring attention loop
-does not send messages or spend a model call. See
-`docs/JOBPILOT_PLAYBOOK.md` for the demo script and the complete human decision
-boundary.
+## Contributing
 
-For a demo-ready walkthrough, open `/tour`. It presents the lifecycle from target selection through inbound and outbound intake, QA-backed preparation, close, aftercare, and usage telemetry without creating data or triggering an agent run.
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+SalesKit is available under the [MIT License](LICENSE).
