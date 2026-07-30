@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "notes_agent_ai_watchout_unique_idx" ON "notes" USING btree ("lead_id") WHERE "notes"."author" = 'agent' and "notes"."kind" = 'ai_watchout';

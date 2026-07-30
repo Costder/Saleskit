@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "drafts_lead_sequence_step_unique_idx" ON "drafts" USING btree ("lead_id","sequence_step");

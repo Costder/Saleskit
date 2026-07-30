@@ -1,0 +1,94 @@
+name: JobPilot Cron
+
+on:
+  schedule:
+    - cron: "0 13 * * *"
+    - cron: "5 13 * * *"
+    - cron: "0 13-23/2,1-3/2 * * *"
+    - cron: "15 13-23/2,1-3/2 * * *"
+    - cron: "20 13 * * *"
+    - cron: "30 13 * * *"
+    - cron: "0 */4 * * *"
+    - cron: "0 14 * * *"
+    - cron: "30 14 * * 0"
+    - cron: "45 13 * * 0"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Job route to run manually
+        required: true
+        type: choice
+        options:
+          - ingest-hn
+          - research-leads
+          - scan-gmail
+          - score-leads
+          - cadence-tick
+          - build-briefs
+          - aftercare
+          - daily-digest
+          - weekly-review
+          - golden-eval
+
+jobs:
+  call-job-route:
+    runs-on: ubuntu-latest
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      APP_URL: ${{ secrets.APP_URL }}
+    steps:
+      - name: Dispatch scheduled route
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            route="${{ inputs.job }}"
+          else
+            case "${{ github.event.schedule }}" in
+            "0 13 * * *")
+              route="ingest-hn"
+              ;;
+            "5 13 * * *")
+              route="research-leads"
+              ;;
+            "0 13-23/2,1-3/2 * * *")
+              route="scan-gmail"
+              ;;
+            "15 13-23/2,1-3/2 * * *")
+              route="score-leads"
+              ;;
+            "20 13 * * *")
+              route="aftercare"
+              ;;
+            "30 13 * * *")
+              route="cadence-tick"
+              ;;
+            "0 */4 * * *")
+              route="build-briefs"
+              ;;
+            "0 14 * * *")
+              route="daily-digest"
+              ;;
+            "30 14 * * 0")
+              route="weekly-review"
+              ;;
+            "45 13 * * 0")
+              route="golden-eval"
+              ;;
+            *)
+              echo "Unknown schedule: ${{ github.event.schedule }}"
+              exit 1
+              ;;
+            esac
+          fi
+
+          if [[ -z "${APP_URL}" ]]; then
+            echo "APP_URL secret is required"
+            exit 1
+          fi
+
+          curl --fail-with-body --show-error --silent \
+            --request POST \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/jobs/${route}"

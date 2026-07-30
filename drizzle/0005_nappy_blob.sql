@@ -1,0 +1,1 @@
+ALTER TYPE "public"."system_artifact_kind" ADD VALUE 'golden_eval';
